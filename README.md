@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/repo-logo.svg" alt="ghostmemory logo" width="100%">
+</p>
+
 [![Build Status](https://travis-ci.org/leemgs/ghostmemory.svg?branch=dev)](https://travis-ci.org/leemgs/ghostmemory)
 
 ## Ghost Memory
