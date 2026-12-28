@@ -15,25 +15,78 @@ This issue repeatedly happends among Server, Desktop, Embedded Devices, and IoT 
 
 ### Design
 Ghost Memory is desigend and implemented based on the exisitng [swapspace](https://launchpad.net/ubuntu/+source/swapspace) project.
-Whenever we try to allocate a partition for swap mechanism, We lost felxibility and utilizaiton of our storage. So, Ghost memory has to autogenerate and use a swap file dynamically with on-demand approach So, we do not need to have a fixed size swap partition. The `/etc/init.d/***` script has to be existed easy-to-usage to users. It enables or disables the swap file, with file size (re-)computed automatically to fit the current RAM size instead of a swap partition. By default, it creates swapfile twice as big as the present RAM amount with an upper limit of 2 GB.
+Whenever we try to allocate a partition for swap mechanism, We lost felxibility and utilizaiton of our storage. So, Ghost memory has to autogenerate and use a swap file dynamically with on-demand approach So, we do not need to have a fixed size swap partition. The `/etc/init.d/***` script has to be existed easy-to-usage to users. It enables or disables the swap file, with file size (re-)computed automatically to fit the current RAM size instead of a swap partition.
+
+The current source tree is swapspace 1.10 (Debian/Ubuntu package version `1.10-4ubuntu4`, see `debian/changelog`). The daemon watches `/proc/meminfo`; when the free share of virtual memory drops below `lower_freelimit` it creates a new swap file in the swap directory (default `/var/lib/swapspace`), and when it rises above `upper_freelimit` it releases swap files again. Every swap file is between `min_swapsize` and `max_swapsize` in size. The program, init script, package and paths are still named `swapspace`.
+
+
+### Source tree
+```
+.
+├── Makefile              # top-level build: src/ and doc/, install / uninstall / dist
+├── src/                  # daemon sources (main.c, memory.c, swaps.c, state.c, opts.c, ...)
+│   └── hog.c             # "hog" test helper: allocates and holds N megabytes of memory
+├── swapspace.conf        # default configuration, installed as /etc/swapspace.conf
+├── doc/                  # man page swapspace.8, state machine diagram fsm.dot / fsm.png
+├── debian/               # Debian/Ubuntu packaging (rules, control, init script, quilt patches)
+├── README                # original swapspace README
+├── VERSION, DATE         # version string and date used for the build
+└── COPYING               # GPL-2.0
+```
+
+
+### Requirements
+* Linux, `gcc` (the code is built with `--std=gnu99`) and `make`
+* For the Debian package: `debhelper`, `quilt`, `devscripts` (`debuild`)
+* Optional: `circo` from graphviz to regenerate `doc/fsm.png`
+
+
+### Build
+```bash
+$ make                       # builds src/swapspace and src/hog
+$ ./src/swapspace --version
+$ ./src/swapspace --help     # list all command line options
+$ make clean                 # remove object files (make distclean also removes the binaries)
+```
 
 
 ### How to use
-We assume that you use Ubuntu 16.04 x86_64 distribution. 
+We assume that you use Ubuntu 16.04 x86_64 distribution (the latest changelog entry targets Ubuntu 18.04 "bionic").
+
+Install with the Debian package:
 ```bash
-$ sudo debuild -us -uc
-$ tree ./debian/ghostmemory
-$ ls -al ../ghostmemory***.deb
-$ sudo apt install ../*.deb
+$ debuild -us -uc
+$ tree ./debian/swapspace
+$ ls -al ../swapspace_*.deb
+$ sudo apt install ../swapspace_*.deb
 ```
 
-And then, start ghostmemory daemon as folows. 
+Or install directly from the source tree (`sudo make uninstall` removes it again):
 ```bash
-$ sudo /etc/init.d/ghostmemory start
-$ sudo /etc/init.d/ghostmemroy status 
-$ sudo ls /var/lib/ghostmemory
-$
+$ sudo make install
 ```
+
+And then, start the daemon as follows.
+```bash
+$ sudo /etc/init.d/swapspace start
+$ sudo /etc/init.d/swapspace status
+$ sudo ls /var/lib/swapspace
+```
+
+To check the configuration without starting the daemon, run `sudo swapspace --inspect`. `sudo swapspace --erase` tries to free all swap files and exits.
+
+
+### Configuration
+Settings are read from `/etc/swapspace.conf` (or the file given with `-c`); every setting also has a command line option. Available settings:
+`swappath`, `lower_freelimit`, `upper_freelimit`, `freetarget`, `min_swapsize`, `max_swapsize`, `cooldown`, `buffer_elasticity`, `cache_elasticity`, `paranoid`, `pidfile`, `daemon`, `quiet`, `verbose`. See `doc/swapspace.8` and the comments in `swapspace.conf` for their meaning and defaults.
+
+
+### Testing
+There is no automated test suite. CI (`.travis.yml`) builds the tree with `make` and runs `./src/swapspace --version`. For a manual test, start the daemon with `-v` and use `./src/hog <megabytes>` to allocate memory and watch swap files being created in the swap directory.
+
+
+### License
+GNU General Public License v2.0, see `COPYING`.
 
 
 ### Contact
