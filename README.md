@@ -82,7 +82,7 @@ Settings are read from `/etc/swapspace.conf` (or the file given with `-c`); ever
 
 
 ### Testing
-There is no automated test suite. CI (`.travis.yml`) builds the tree with `make` and runs `./src/swapspace --version`. For a manual test, start the daemon with `-v` and use `./src/hog <megabytes>` to allocate memory and watch swap files being created in the swap directory.
+CI (`.travis.yml`) builds the tree with `make` and runs `./src/swapspace --version`. After building, run `sh tests/test-options.sh` for offline command-line parsing regression tests. These exercise valid and invalid sizes and path lengths without starting the daemon or allocating swap. Actual swap management and the `hog` helper require an isolated test system; they can change the system swap configuration or exhaust memory.
 
 
 ### License

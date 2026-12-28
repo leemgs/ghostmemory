@@ -149,7 +149,8 @@ static bool options_okay(void)
       return false;
     }
   }
-  localbuf[(unsigned char)options[0].shortopt] = true;
+  bool used[127] = { false };
+  used[(unsigned char)options[0].shortopt] = true;
   for (int i=1; i<num_opts; ++i)
   {
     if (strcmp(options[i-1].name,options[i].name) >= 0)
@@ -160,7 +161,7 @@ static bool options_okay(void)
 	  options[i].name);
       return false;
     }
-    if (localbuf[(unsigned char)options[i].shortopt])
+    if (used[(unsigned char)options[i].shortopt])
     {
       fprintf(stderr,
 	  "Option %s re-uses shortopt '%c'\n",
@@ -168,6 +169,7 @@ static bool options_okay(void)
 	  options[i].shortopt);
       return false;
     }
+    used[(unsigned char)options[i].shortopt] = true;
   }
   return true;
 }
@@ -293,19 +295,26 @@ static bool handle_configitem(const char keyword[], const char *value)
     else
     {
       char *endptr;
+      long long multiplier = 1;
+      errno = 0;
       numarg = strtoll(value, &endptr, 0);
+      if (errno == ERANGE || endptr == value)
+        return value_error(keyword, "invalid or out-of-range numeric argument");
 
-      if (*endptr) switch (tolower(*endptr++))
+      if (*endptr) switch (tolower((unsigned char)*endptr++))
       {
-      case 'k': numarg *= KILO; break;
-      case 'm': numarg *= MEGA; break;
-      case 'g': numarg *= GIGA; break;
-      case 't': numarg *= TERA; break;
-      default: err = "invalid unit letter";
+      case 'k': multiplier = KILO; break;
+      case 'm': multiplier = MEGA; break;
+      case 'g': multiplier = GIGA; break;
+      case 't': multiplier = TERA; break;
+      default: return value_error(keyword, "invalid unit letter");
       }
 
-      if (*endptr) err = "invalid numeric argument";
-      else if (numarg < opt->min) switch (opt->min)
+      if (*endptr) return value_error(keyword, "invalid numeric argument");
+      if (numarg > LLONG_MAX / multiplier || numarg < LLONG_MIN / multiplier)
+        return value_error(keyword, "numeric argument out of range");
+      numarg *= multiplier;
+      if (numarg < opt->min) switch (opt->min)
       {
       case 0:	err = "argument may not be negative";		break;
       case 1:	err = "argument must be greater than zero";	break;
@@ -315,7 +324,7 @@ static bool handle_configitem(const char keyword[], const char *value)
     }
     break;
   case at_str:
-    if (arglen > opt->max) err = "string too long";
+    if (arglen >= opt->max) err = "string too long";
     break;
   }
   else if (opt->argtype == at_num || (opt->argtype == at_str && opt->min))
@@ -351,7 +360,7 @@ static bool read_config(void)
     for (j=0; localbuf[j] && localbuf[j] != '#'; ++j);
     localbuf[j] = '\0';
 
-    char key[100], val[PATH_MAX], dummy[2];
+    char key[101], val[PATH_MAX + 1], dummy[2];
     // TODO: Check that quotes are closed properly
     if (sscanf(localbuf," %100[a-z_] = \"%"PMS"[^\"]\" %1s",key,val,dummy)==2 ||
 	sscanf(localbuf," %100[a-z_] = %"PMS"s %1s",key,val,dummy) == 2)
