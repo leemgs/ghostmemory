@@ -136,7 +136,7 @@ static bool startpidfile(void)
 {
   assert(pidfd == -1);
   if (!make_pidfile) return true;
-  pidfd = open(pidfile, O_WRONLY|O_CREAT|O_EXCL);
+  pidfd = open(pidfile, O_WRONLY|O_CREAT|O_EXCL, S_IRUSR|S_IWUSR);
   if (unlikely(pidfd == -1))
   {
     if (errno == EEXIST)
